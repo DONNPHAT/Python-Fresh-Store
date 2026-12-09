@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+
+{% block title %}หน้าหลัก - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<!-- Hero Banner & สรุปยอดขาย -->
+<div class="hero-banner p-4 p-md-5 mb-4 shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <span class="badge bg-white text-success mb-2 px-3 py-2 rounded-pill fw-semibold">
+                🌱 ส่งตรงจาก {{ farms|length }} สวนเกษตรกร
+            </span>
+            <h1 class="fw-bold mb-2">ตลาดผักสดคุณภาพดีจากเกษตรกร</h1>
+            <p class="mb-0 opacity-90">
+                เลือกหยิบผักจากหลายสวนใส่ตะกร้าแล้วชำระพร้อมกัน หรือกด <strong>"ซื้อเลย"</strong>
+                เพื่อสั่งซื้อรายการเดียวได้ทันที
+            </p>
+        </div>
+        <div class="col-lg-4">
+            <div class="stat-box p-3 text-center text-lg-end">
+                <div class="small opacity-90 mb-1">
+                    {% if current_shift %}
+                    ยอดขายรวมรอบนี้ (รอบ #{{ current_shift.id }})
+                    {% else %}
+                    ยอดขายรวมรอบนี้ (ยังไม่เปิดรอบ)
+                    {% endif %}
+                </div>
+                <div class="fs-2 fw-bold">{{ "{:,}".format(total_sales) }} บาท</div>
+                <div class="d-flex flex-wrap justify-content-center justify-content-lg-end gap-2 mt-2">
+                    {% if current_user and current_user.role == 'admin' %}
+                        <a href="{{ url_for('shift_page') }}"
+                            class="btn btn-sm btn-light text-dark fw-semibold rounded-pill px-3">
+                            {% if current_shift %}🌙 ปิดรอบ/รีเซ็ตยอด{% else %}☀️ เปิดรอบวันนี้{% endif %}
+                        </a>
+                        <a href="{{ url_for('dashboard') }}"
+                            class="btn btn-sm btn-light text-success fw-semibold rounded-pill px-3">
+                            📊 Dashboard
+                        </a>
+                    {% endif %}
+                    <a href="{{ url_for('cart_page') }}"
+                        class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3">
+                        🛒 ตะกร้า ({{ cart_count }})
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if not current_shift and current_user and current_user.role == 'admin' %}
+<!-- แจ้งเตือนเปิดรอบเมื่อเริ่มวันใหม่ -->
+<div class="card border-warning border-2 shadow-sm rounded-4 mb-4 bg-white">
+    <div class="card-body p-4">
+        <form action="{{ url_for('shift_open') }}" method="POST" class="row g-3 align-items-center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ url_for('index') }}">
+            <div class="col-lg-6">
+                <h5 class="fw-bold text-dark mb-1">☀️ เริ่มวันใหม่: กรุณาระบุยอดเงินตั้งต้น (ยอดแรก)</h5>
+                <p class="text-muted small mb-0">เปิดรอบการขายเพื่อเริ่มนับยอดขายรวมของวันนี้ (หรือกด 0
+                    บาทเพื่อเริ่มนับจากศูนย์)</p>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="input-group">
+                    <span class="input-group-text">ยอดแรก</span>
+                    <input type="number" name="opening_amount" class="form-control fw-bold" min="0" value="0" required>
+                    <span class="input-group-text">฿</span>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3 d-grid">
+                <button type="submit" class="btn btn-success fw-bold btn-rounded py-2">
+                    🚀 เปิดรอบขายวันนี้
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- หัวข้อรายการการ์ด -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h4 class="fw-bold mb-0">รายการผักสดจากสวนเกษตรกร</h4>
+        <small class="text-muted">แสดงสถานะสต๊อกและราคาต่อกิโลกรัมแบบเรียลไทม์</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('cart_page') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+            🛒 ดูตะกร้าสินค้า {% if cart_count > 0 %}({{ cart_count }} รายการ / {{ cart_total_kg }} กก.){% endif %}
+        </a>
+    </div>
+</div>
+
+<!-- Grid การ์ดของแต่ละฟาร์ม -->
+<div class="row g-4">
+    {% for farm in farms %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card farm-card h-100 shadow-sm {% if farm.stock == 0 %}out-of-stock{% endif %}">
+            <div class="card-body d-flex flex-column p-4">
+                <!-- ส่วนบน: ชื่อผัก + ป้ายสถานะ -->
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h5 class="card-title fw-bold mb-0 text-dark">🥗 {{ farm.veg_name }}</h5>
+                    {% if farm.stock == 0 %}
+                    <span class="badge bg-danger rounded-pill px-3 py-2">สินค้าหมด</span>
+                    {% elif farm.stock <= 10 %} <span class="badge bg-warning text-dark rounded-pill px-3 py-2">
+                        ใกล้หมด</span>
+                        {% else %}
+                        <span class="badge bg-success rounded-pill px-3 py-2">พร้อมจำหน่าย</span>
+                        {% endif %}
+                </div>
+
+                <!-- ชื่อสวนเกษตรกร -->
+                <p class="text-muted mb-4">📍 {{ farm.farm_name }}</p>
+
+                <!-- ราคาและสต๊อก -->
+                <div class="bg-light rounded-3 p-3 mb-4 mt-auto">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">ราคาต่อกิโลกรัม</span>
+                        <span class="fs-5 fw-bold text-success">{{ farm.price }} บาท/กก.</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">สต๊อกคงเหลือ</span>
+                        <span
+                            class="fw-semibold {% if farm.stock == 0 %}text-danger{% elif farm.stock <= 10 %}text-warning{% else %}text-dark{% endif %}">
+                            {{ farm.stock }} กก.
+                        </span>
+                    </div>
+                </div>
+
+                <!-- ปุ่มเพิ่มลงตะกร้า & ซื้อเลย -->
+                {% if farm.stock > 0 %}
+                <form action="{{ url_for('cart_add') }}" method="POST" class="mb-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="farm_id" value="{{ farm.id }}">
+                    <input type="hidden" name="next" value="{{ url_for('index') }}">
+                    <div class="input-group">
+                        <input type="number" name="quantity" class="form-control text-center fw-semibold" value="1"
+                            min="1" max="{{ farm.stock }}" style="max-width: 85px;" aria-label="จำนวน กก.">
+                        <button type="submit" class="btn btn-outline-success fw-semibold flex-grow-1">
+                            + เพิ่มลงตะกร้า
+                        </button>
+                    </div>
+                </form>
+                <a href="{{ url_for('order_page', farm_id=farm.id) }}"
+                    class="btn btn-success w-100 py-2 fw-semibold btn-rounded">
+                    ⚡ ซื้อเลย
+                </a>
+                {% else %}
+                <button type="button" class="btn btn-secondary w-100 py-2 fw-semibold btn-rounded" disabled>
+                    สินค้าหมดชั่วคราว
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="alert alert-info text-center py-4">
+            ยังไม่มีข้อมูลสวนเกษตรกรในระบบ — <a href="{{ url_for('manage_page') }}"
+                class="alert-link">เพิ่มสวนใหม่ที่หน้าจัดการร้าน</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}จัดการสต๊อกและสินค้า - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1">⚙️ จัดการสต๊อกและสินค้าเกษตรกร</h3>
+        <p class="text-muted mb-0">เติมสต๊อก แก้ไขราคา หรือเพิ่มสวนเกษตรกรใหม่ผ่านหน้าเว็บได้ทันที</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+        ← กลับหน้าร้านค้า
+    </a>
+</div>
+
+<!-- ฟอร์มเพิ่มสวนเกษตรกรใหม่ -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-success text-white py-3 px-4 border-0 rounded-top-4">
+        <h5 class="fw-bold mb-0">➕ เพิ่มสวนเกษตรกรใหม่</h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="{{ url_for('manage_add') }}" method="POST" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">ชื่อสวนเกษตรกร</label>
+                <input type="text" name="farm_name" class="form-control" placeholder="เช่น สวนลุงมี (นครนายก)" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">ชนิดผัก</label>
+                <input type="text" name="veg_name" class="form-control" placeholder="เช่น ผักชี" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">ราคา/กก. (บาท)</label>
+                <input type="number" name="price" class="form-control" min="1" placeholder="35" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">สต๊อกเริ่มต้น (กก.)</label>
+                <input type="number" name="stock" class="form-control" min="0" value="20" required>
+            </div>
+            <div class="col-md-1 d-grid">
+                <button type="submit" class="btn btn-success fw-semibold">เพิ่ม</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- รายการจัดการสต๊อกและราคาแต่ละสวน -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3 px-4 border-bottom">
+        <h5 class="fw-bold mb-0">📦 แก้ไขราคาและเติมสต๊อกแต่ละสวน</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4 py-3">#</th>
+                    <th class="py-3">ชื่อสวนเกษตรกร</th>
+                    <th class="py-3">ชนิดผัก</th>
+                    <th class="py-3" style="width: 120px;">ราคา (บาท/กก.)</th>
+                    <th class="py-3" style="width: 120px;">สต๊อกปัจจุบัน</th>
+                    <th class="py-3" style="width: 140px;">+ เติมสต๊อก (กก.)</th>
+                    <th class="pe-4 py-3 text-end">บันทึก</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for farm in farms %}
+                <tr>
+                    <form action="{{ url_for('manage_update', farm_id=farm.id) }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <td class="ps-4 fw-semibold text-muted">#{{ farm.id }}</td>
+                        <td>
+                            <input type="text" name="farm_name" class="form-control form-control-sm" value="{{ farm.farm_name }}" required>
+                        </td>
+                        <td>
+                            <input type="text" name="veg_name" class="form-control form-control-sm" value="{{ farm.veg_name }}" required>
+                        </td>
+                        <td>
+                            <input type="number" name="price" class="form-control form-control-sm text-end fw-semibold" value="{{ farm.price }}" min="1" required>
+                        </td>
+                        <td>
+                            <input type="number" name="stock" class="form-control form-control-sm text-end fw-semibold" value="{{ farm.stock }}" min="0" required>
+                        </td>
+                        <td>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-success-subtle text-success fw-bold">+</span>
+                                <input type="number" name="add_stock" class="form-control text-end fw-semibold" value="0" min="0" required>
+                            </div>
+                        </td>
+                        <td class="pe-4 text-end">
+                            <button type="submit" class="btn btn-sm btn-primary px-3 fw-semibold">บันทึก</button>
+                        </td>
+                    </form>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">ยังไม่มีข้อมูลสวนเกษตรกร</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

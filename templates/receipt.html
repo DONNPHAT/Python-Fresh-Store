@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}ใบเสร็จ {{ receipt_code }} - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+            <a href="{{ url_for('index') }}" class="text-decoration-none text-success fw-semibold">
+                ← กลับหน้าหลัก
+            </a>
+            <div class="d-flex gap-2">
+                <button onclick="window.print()" class="btn btn-outline-secondary btn-rounded fw-semibold">
+                    🖨️ พิมพ์ใบเสร็จ
+                </button>
+                <a href="{{ url_for('orders_history') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+                    🧾 ดูประวัติการขาย
+                </a>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-body p-4 p-md-5 bg-white">
+                <!-- หัวใบเสร็จ -->
+                <div class="d-flex flex-wrap justify-content-between align-items-start border-bottom pb-4 mb-4 gap-3">
+                    <div>
+                        <h3 class="fw-bold text-success mb-1">🥬 ตลาดผักสดเกษตรกร</h3>
+                        <div class="text-muted small">ใบเสร็จรับเงิน / สรุปรายการสั่งซื้อ</div>
+                    </div>
+                    <div class="text-md-end">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill mb-2">
+                            ✅ ชำระเงินและตัดสต๊อกสำเร็จ
+                        </span>
+                        <div class="fw-bold">เลขที่ใบเสร็จ: {{ receipt_code }}</div>
+                        <div class="text-muted small">
+                            วันที่: {{ created_at.strftime('%d/%m/%Y %H:%M:%S') if created_at else '-' }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ข้อมูลลูกค้า -->
+                <div class="bg-light rounded-3 p-3 mb-4">
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">ชื่อผู้สั่งซื้อ</span>
+                            <span class="fw-semibold">{{ customer_name }}</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">เบอร์โทรศัพท์</span>
+                            <span class="fw-semibold">{{ customer_phone }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ตารางรายการ -->
+                <div class="table-responsive mb-4">
+                    <table class="table align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>รายการผัก / สวนเกษตรกร</th>
+                                <th class="text-end">ราคา/กก.</th>
+                                <th class="text-end">จำนวน</th>
+                                <th class="text-end">เป็นเงิน</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>
+                                    <div class="fw-semibold">{{ item.veg_name }}</div>
+                                    <div class="small text-muted">{{ item.farm_name }}</div>
+                                </td>
+                                <td class="text-end">{{ item.price }} บ.</td>
+                                <td class="text-end">{{ item.quantity }} กก.</td>
+                                <td class="text-end fw-semibold">{{ "{:,}".format(item.total_price) }} บ.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-success">
+                                <td colspan="3" class="fw-bold fs-5">ยอดรวมสุทธิ ({{ total_kg }} กก.)</td>
+                                <td colspan="2" class="text-end fw-bold fs-4 text-success">{{ "{:,}".format(grand_total) }} บาท</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="text-center text-muted small pt-3 border-top">
+                    ขอบคุณที่อุดหนุนผักสดคุณภาพดีจากเกษตรกรไทย 💚
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

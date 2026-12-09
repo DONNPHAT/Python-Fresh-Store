@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard สรุปยอดขาย - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h3 class="fw-bold mb-1">📊 Dashboard สรุปยอดขายแยกตามสวน</h3>
+        <p class="text-muted mb-0">ภาพรวมรายได้ ปริมาณการขาย และสัดส่วนยอดขายของแต่ละสวนเกษตรกร</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('export_csv') }}" class="btn btn-success btn-rounded px-4 py-2 fw-semibold shadow-sm">
+            📥 ดาวน์โหลดรายงาน CSV (Excel)
+        </a>
+        <a href="{{ url_for('orders_history') }}" class="btn btn-outline-secondary btn-rounded px-3 py-2 fw-semibold">
+            🧾 ดูประวัติทั้งหมด
+        </a>
+    </div>
+</div>
+
+<!-- การ์ดตัวเลขภาพรวม -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="text-muted small mb-1">💰 ยอดขายรวมทั้งหมด</div>
+            <div class="fs-2 fw-bold text-success">{{ "{:,}".format(total_revenue) }} บาท</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="text-muted small mb-1">🥬 ปริมาณผักที่ขายได้รวม</div>
+            <div class="fs-2 fw-bold text-primary">{{ "{:,}".format(total_kg_sold) }} กก.</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="text-muted small mb-1">📦 จำนวนรายการสั่งซื้อ</div>
+            <div class="fs-2 fw-bold text-dark">{{ "{:,}".format(total_orders) }} รายการ</div>
+        </div>
+    </div>
+</div>
+
+<!-- ตารางสรุปยอดขายแยกตามสวน -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3 px-4 border-bottom">
+        <h5 class="fw-bold mb-0">สรุปยอดขายรายสวนเกษตรกร</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4 py-3">สวนเกษตรกร / ชนิดผัก</th>
+                    <th class="py-3 text-end">ราคา/กก.</th>
+                    <th class="py-3 text-end">สต๊อกคงเหลือ</th>
+                    <th class="py-3 text-end">จำนวนออเดอร์</th>
+                    <th class="py-3 text-end">ขายได้ (กก.)</th>
+                    <th class="py-3 text-end">ยอดขายรวม</th>
+                    <th class="pe-4 py-3" style="min-width: 180px;">สัดส่วนรายได้</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in farm_stats %}
+                <tr>
+                    <td class="ps-4 py-3">
+                        <div class="fw-bold">🥗 {{ row.veg_name }}</div>
+                        <div class="small text-muted">📍 {{ row.farm_name }}</div>
+                    </td>
+                    <td class="text-end">{{ row.price }} บ.</td>
+                    <td class="text-end">
+                        <span class="badge {% if row.stock == 0 %}bg-danger{% elif row.stock <= 10 %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %} rounded-pill px-3">
+                            {{ row.stock }} กก.
+                        </span>
+                    </td>
+                    <td class="text-end">{{ row.order_count }}</td>
+                    <td class="text-end fw-semibold">{{ "{:,}".format(row.total_kg_sold) }} กก.</td>
+                    <td class="text-end fw-bold text-success">{{ "{:,}".format(row.total_revenue) }} บาท</td>
+                    <td class="pe-4">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height: 10px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ row.revenue_pct }}%;"></div>
+                            </div>
+                            <span class="small fw-semibold text-muted" style="min-width: 42px;">{{ row.revenue_pct }}%</span>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">ยังไม่มีข้อมูลสวนเกษตรกร</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}สมัครสมาชิก - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-success text-white p-4 border-0">
+                <h4 class="fw-bold mb-1">📝 สมัครสมาชิกลูกค้า</h4>
+                <p class="mb-0 small opacity-90">กรอกข้อมูลเพื่อความสะดวกในการสั่งซื้อครั้งต่อไป</p>
+            </div>
+            <div class="card-body p-4 p-md-5 bg-white">
+                <form action="{{ url_for('register') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label fw-semibold">ชื่อ - นามสกุล <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="name" name="name"
+                               value="{{ name or '' }}" placeholder="เช่น สมชาย ใจดี" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label fw-semibold">เบอร์โทรศัพท์ (ใช้สำหรับเข้าสู่ระบบ) <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control form-control-lg" id="phone" name="phone"
+                               value="{{ phone or '' }}" placeholder="เช่น 0812345678" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="address" class="form-label fw-semibold">ที่อยู่จัดส่ง <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="address" name="address" rows="3"
+                                  placeholder="บ้านเลขที่, ถนน, ตำบล/แขวง, อำเภอ/เขต, จังหวัด, รหัสไปรษณีย์" required>{{ address or '' }}</textarea>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-6">
+                            <label for="password" class="form-label fw-semibold">รหัสผ่าน <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control form-control-lg" id="password" name="password"
+                                   minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="confirm_password" class="form-label fw-semibold">ยืนยันรหัสผ่าน <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control form-control-lg" id="confirm_password" name="confirm_password"
+                                   minlength="4" placeholder="กรอกรหัสผ่านอีกครั้ง" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg w-100 py-2 fw-bold btn-rounded mb-3">
+                        ✅ สมัครสมาชิก
+                    </button>
+
+                    <div class="text-center text-muted small">
+                        มีบัญชีอยู่แล้ว?
+                        <a href="{{ url_for('customer_login') }}" class="text-success fw-semibold text-decoration-none">เข้าสู่ระบบลูกค้า</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

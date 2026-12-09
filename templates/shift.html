@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+
+{% block title %}เปิด-ปิดรอบขายรายวัน - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1">🔄 เปิด-ปิดรอบขายรายวัน (รีเซ็ตยอดขายรวม)</h3>
+        <p class="text-muted mb-0">ตัดรอบยอดขายเป็นรายวัน กรอกยอดแรกตอนเริ่มขาย และสรุปยอดขายตอนปิดร้าน</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+        ← กลับหน้าร้านค้า
+    </a>
+</div>
+
+<div class="row g-4 mb-4">
+    {% if not current_shift %}
+    <!-- กรณียังไม่ได้เปิดรอบ: ถามยอดแรกตอนเริ่มระบบ -->
+    <div class="col-lg-7 mx-auto">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-success text-white p-4 border-0">
+                <h4 class="fw-bold mb-1">☀️ เปิดรอบขายวันใหม่</h4>
+                <p class="mb-0 small opacity-90">ระบบยังไม่เริ่มนับรอบขาย กรุณาระบุยอดเงินตั้งต้น (ยอดแรก) ก่อนเริ่มขาย</p>
+            </div>
+            <div class="card-body p-4 p-md-5 bg-white">
+                <form action="{{ url_for('shift_open') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ url_for('shift_page') }}">
+                    <div class="mb-3">
+                        <label for="opening_amount" class="form-label fw-semibold fs-5">
+                            ยอดเงินตั้งต้น / ยอดแรกตอนเปิดร้าน (บาท)
+                        </label>
+                        <input
+                            type="number"
+                            class="form-control form-control-lg fw-bold text-success"
+                            id="opening_amount"
+                            name="opening_amount"
+                            min="0"
+                            value="0"
+                            required
+                        >
+                        <div class="d-flex gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setOpening(0)">0 บาท</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setOpening(500)">500 บาท</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="setOpening(1000)">1,000 บาท</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success btn-lg w-100 py-3 fw-bold btn-rounded mt-3">
+                        🚀 เริ่มเปิดรอบขายวันนี้
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- กรณีเปิดรอบอยู่: แสดงยอดปัจจุบัน + ฟอร์มถามยอดตอนปิดร้าน -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-success text-white p-3 border-0 rounded-top-4">
+                <h5 class="fw-bold mb-0">🟢 รอบการขายปัจจุบัน (#{{ current_shift.id }})</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="text-muted small mb-3">
+                    เปิดรอบเมื่อ: {{ current_shift.opened_at.strftime('%d/%m/%Y %H:%M') if current_shift.opened_at else '-' }}
+                </div>
+
+                <div class="bg-light rounded-3 p-3 mb-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">ยอดแรกตอนเปิดร้าน</span>
+                        <span class="fw-semibold">{{ "{:,}".format(current_shift.opening_amount) }} บาท</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">ยอดขายในระบบรอบนี้</span>
+                        <span class="fw-bold text-success">{{ "{:,}".format(current_sales) }} บาท</span>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-bold">รวมเงินตั้งต้น + ยอดขาย</span>
+                        <span class="fw-bold fs-5 text-primary">{{ "{:,}".format(current_shift.opening_amount + current_sales) }} บาท</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-dark text-white p-3 border-0 rounded-top-4">
+                <h5 class="fw-bold mb-0">🌙 ปิดรอบขายวันนี้ & รีเซ็ตยอดขายรวม</h5>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('shift_close') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="closing_reported_amount" class="form-label fw-semibold fs-5">
+                            วันนี้ขายได้เท่าไหร่? (บาท)
+                        </label>
+                        <input
+                            type="number"
+                            class="form-control form-control-lg fw-bold"
+                            id="closing_reported_amount"
+                            name="closing_reported_amount"
+                            min="0"
+                            value="{{ current_sales }}"
+                            required
+                        >
+                        <div class="form-text mt-2" id="diffPreview">
+                            ยอดขายที่ระบบบันทึกไว้รอบนี้คือ <strong>{{ "{:,}".format(current_sales) }} บาท</strong>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning small rounded-3">
+                        ⚠️ เมื่อกดยืนยันปิดรอบ ยอดขายรวมหน้าหลักจะถูกรีเซ็ตเป็น <strong>0 บาท</strong> เพื่อเตรียมเริ่มรอบวันใหม่ (ประวัติการขายทั้งหมดยังเก็บไว้ในระบบปกติ)
+                    </div>
+
+                    <button type="submit" class="btn btn-danger btn-lg w-100 py-2 fw-bold btn-rounded">
+                        ✅ ยืนยันปิดรอบ & รีเซ็ตยอดขาย
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ประวัติการเปิด-ปิดรอบรายวัน -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3 px-4 border-bottom">
+        <h5 class="fw-bold mb-0">📋 ประวัติการปิดรอบขายรายวัน</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4 py-3">รอบที่</th>
+                    <th class="py-3">สถานะ</th>
+                    <th class="py-3 text-end">ยอดแรก (ตั้งต้น)</th>
+                    <th class="py-3 text-end">ยอดขายในระบบ</th>
+                    <th class="py-3 text-end">ยอดที่กรอกตอนปิด</th>
+                    <th class="py-3 text-end">ส่วนต่าง</th>
+                    <th class="py-3 text-end">เวลาเปิด - ปิด</th>
+                    <th class="pe-4 py-3 text-end">จัดการ</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in shifts %}
+                <tr>
+                    <td class="ps-4 fw-semibold">#{{ s.id }}</td>
+                    <td>
+                        {% if s.status == 'OPEN' %}
+                            <span class="badge bg-success rounded-pill px-3">กำลังเปิด</span>
+                        {% else %}
+                            <span class="badge bg-secondary rounded-pill px-3">ปิดรอบแล้ว</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{{ "{:,}".format(s.opening_amount) }} บ.</td>
+                    <td class="text-end fw-semibold text-success">
+                        {% if s.status == 'OPEN' %}
+                            {{ "{:,}".format(current_sales) }} บ.
+                        {% else %}
+                            {{ "{:,}".format(s.sales_amount) }} บ.
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-semibold">
+                        {{ "{:,}".format(s.closing_reported_amount) ~ ' บ.' if s.closing_reported_amount is not none else '-' }}
+                    </td>
+                    <td class="text-end">
+                        {% if s.closing_reported_amount is not none %}
+                            {% set diff = s.closing_reported_amount - s.sales_amount %}
+                            {% if diff == 0 %}
+                                <span class="badge bg-success-subtle text-success">ตรงกัน (0)</span>
+                            {% elif diff > 0 %}
+                                <span class="badge bg-primary-subtle text-primary">+{{ "{:,}".format(diff) }} บ.</span>
+                            {% else %}
+                                <span class="badge bg-danger-subtle text-danger">{{ "{:,}".format(diff) }} บ.</span>
+                            {% endif %}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-muted small">
+                        <div>เปิด: {{ s.opened_at.strftime('%d/%m/%Y %H:%M') if s.opened_at else '-' }}</div>
+                        {% if s.closed_at %}
+                            <div>ปิด: {{ s.closed_at.strftime('%d/%m/%Y %H:%M') }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="pe-4 text-end">
+                        {% if s.status == 'CLOSED' %}
+                            <form action="{{ url_for('shift_delete', shift_id=s.id) }}" method="POST"
+                                  onsubmit="return confirm('ยืนยันการลบประวัติรอบที่ #{{ s.id }} ใช่หรือไม่? (ประวัติการขายของลูกค้าจะยังคงอยู่)');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                    🗑️ ลบ
+                                </button>
+                            </form>
+                        {% else %}
+                            <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">ยังไม่มีประวัติการเปิด-ปิดรอบขาย</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function setOpening(val) {
+        const input = document.getElementById('opening_amount');
+        if (input) input.value = val;
+    }
+
+    const closingInput = document.getElementById('closing_reported_amount');
+    const diffPreview = document.getElementById('diffPreview');
+    if (closingInput && diffPreview) {
+        const systemSales = {{ current_sales|int }};
+        closingInput.addEventListener('input', () => {
+            const val = parseInt(closingInput.value || '0', 10);
+            if (isNaN(val)) return;
+            const diff = val - systemSales;
+            if (diff === 0) {
+                diffPreview.innerHTML = 'ยอดขายที่กรอก <strong>ตรงกับระบบพอดี</strong> (' + systemSales.toLocaleString() + ' บาท)';
+            } else if (diff > 0) {
+                diffPreview.innerHTML = 'ยอดขายในระบบ ' + systemSales.toLocaleString() + ' บาท (<span class="text-primary fw-semibold">เกิน +' + diff.toLocaleString() + ' บาท</span>)';
+            } else {
+                diffPreview.innerHTML = 'ยอดขายในระบบ ' + systemSales.toLocaleString() + ' บาท (<span class="text-danger fw-semibold">ขาด ' + diff.toLocaleString() + ' บาท</span>)';
+            }
+        });
+    }
+</script>
+{% endblock %}

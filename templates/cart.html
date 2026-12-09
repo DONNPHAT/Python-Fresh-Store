@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block title %}ตะกร้าสินค้า - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1">🛒 ตะกร้าสินค้าของคุณ</h3>
+        <p class="text-muted mb-0">สามารถสั่งซื้อผักจากหลายสวนพร้อมกันได้ในครั้งเดียว</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+        ← เลือกซื้อผักเพิ่ม
+    </a>
+</div>
+
+{% if items %}
+<div class="row g-4">
+    <!-- รายการสินค้าในตะกร้า -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4 py-3">สินค้า / สวนเกษตรกร</th>
+                                <th class="py-3 text-end">ราคา/กก.</th>
+                                <th class="py-3 text-center" style="width: 170px;">จำนวน (กก.)</th>
+                                <th class="py-3 text-end">ยอดรวม</th>
+                                <th class="pe-4 py-3 text-end">ลบ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td class="ps-4 py-3">
+                                    <div class="fw-bold">🥗 {{ item.farm.veg_name }}</div>
+                                    <div class="small text-muted">📍 {{ item.farm.farm_name }}</div>
+                                    <div class="small text-secondary">คงเหลือในสต๊อก: {{ item.farm.stock }} กก.</div>
+                                    {% if item.over_stock %}
+                                        <span class="badge bg-danger mt-1">เกินสต๊อกที่มี!</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">{{ item.farm.price }} บ.</td>
+                                <td>
+                                    <form action="{{ url_for('cart_update') }}" method="POST" class="d-flex gap-1 justify-content-center">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="farm_id" value="{{ item.farm.id }}">
+                                        <input type="number" name="quantity" class="form-control form-control-sm text-center fw-semibold"
+                                               value="{{ item.quantity }}" min="0" max="{{ item.farm.stock }}" style="width: 70px;">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">อัปเดต</button>
+                                    </form>
+                                </td>
+                                <td class="text-end fw-bold text-success">{{ "{:,}".format(item.subtotal) }} บ.</td>
+                                <td class="pe-4 text-end">
+                                    <form action="{{ url_for('cart_remove', farm_id=item.farm.id) }}" method="POST">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="ลบรายการ">🗑️</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- สรุปยอดและกรอกข้อมูลลูกค้า -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-success text-white p-3 border-0 rounded-top-4">
+                <h5 class="fw-bold mb-0">🧾 ข้อมูลผู้สั่งซื้อ & ยืนยัน</h5>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('cart_checkout') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="customer_name" class="form-label fw-semibold">ชื่อผู้สั่งซื้อ <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="customer_name" name="customer_name"
+                               value="{{ current_user.name if current_user and current_user.role == 'customer' else '' }}"
+                               placeholder="เช่น คุณสมชาย ใจดี" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="customer_phone" class="form-label fw-semibold">เบอร์โทรศัพท์ <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control" id="customer_phone" name="customer_phone"
+                               value="{{ current_user.phone if current_user and current_user.role == 'customer' and current_user.phone else '' }}"
+                               placeholder="เช่น 081-234-5678" required>
+                    </div>
+
+                    <div class="bg-light rounded-3 p-3 mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">จำนวนรายการ</span>
+                            <span class="fw-semibold">{{ items|length }} สวน ({{ cart_total_kg }} กก.)</span>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">ยอดรวมสุทธิ</span>
+                            <span class="fs-4 fw-bold text-success">{{ "{:,}".format(grand_total) }} บาท</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 py-2 fs-5 fw-bold btn-rounded">
+                        ✅ ยืนยันสั่งซื้อทั้งหมด
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+    <div class="display-4 mb-3">🛒</div>
+    <h4 class="fw-bold mb-2">ตะกร้าสินค้าของคุณยังว่างอยู่</h4>
+    <p class="text-muted mb-4">เลือกหยิบผักสดจากสวนเกษตรกรที่คุณต้องการลงตะกร้าได้เลย</p>
+    <div>
+        <a href="{{ url_for('index') }}" class="btn btn-success btn-lg px-4 btn-rounded fw-semibold">
+            ไปเลือกซื้อผักสด
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

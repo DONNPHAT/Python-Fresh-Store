@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ตลาดผักสดเกษตรกร{% endblock %}</title>
+    <!-- Google Font: Prompt สำหรับภาษาไทยที่อ่านง่าย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f4f7f5;
+            color: #212529;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            white-space: nowrap;
+        }
+        .navbar .nav-link {
+            white-space: nowrap;
+            font-size: 0.93rem;
+            padding: 0.45rem 0.75rem !important;
+            border-radius: 0.6rem;
+            transition: background-color 0.15s ease;
+        }
+        .navbar .nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.12);
+        }
+        .navbar .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        .farm-card {
+            border: 1px solid #e6ece8;
+            border-radius: 1rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            background: #ffffff;
+        }
+        .farm-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(25, 135, 84, 0.1) !important;
+        }
+        .farm-card.out-of-stock {
+            opacity: 0.78;
+            background: #fafafa;
+        }
+        .farm-card.out-of-stock:hover {
+            transform: none;
+            box-shadow: none !important;
+        }
+        .hero-banner {
+            background: linear-gradient(135deg, #198754 0%, #20c997 100%);
+            border-radius: 1rem;
+            color: #ffffff;
+        }
+        .stat-box {
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(6px);
+            border-radius: 0.85rem;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .btn-rounded {
+            border-radius: 0.75rem;
+        }
+        @media print {
+            .no-print, nav, footer {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<nav class="navbar navbar-expand-xl navbar-dark bg-success shadow-sm sticky-top no-print py-2">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 text-nowrap" href="{{ url_for('index') }}">
+            <span>🥬</span>
+            <span>ตลาดผักสดเกษตรกร</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-xl-0 align-items-xl-center gap-1 ms-xl-3">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'index' %}active fw-semibold{% endif %}" href="{{ url_for('index') }}">
+                        🏠 หน้าหลัก
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'order_page' %}active fw-semibold{% endif %}" href="{{ url_for('order_page') }}">
+                        ⚡ สั่งซื้อด่วน
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link d-inline-flex align-items-center gap-1 {% if request.endpoint == 'cart_page' %}active fw-semibold{% endif %}" href="{{ url_for('cart_page') }}">
+                        <span>🛒 ตะกร้า</span>
+                        {% if cart_count > 0 %}
+                            <span class="badge bg-warning text-dark rounded-pill">{{ cart_count }}</span>
+                        {% endif %}
+                    </a>
+                </li>
+                {% if current_user and current_user.role == 'admin' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'dashboard' %}active fw-semibold{% endif %}" href="{{ url_for('dashboard') }}">
+                            📊 Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'orders_history' %}active fw-semibold{% endif %}" href="{{ url_for('orders_history') }}">
+                            🧾 ประวัติขาย
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'manage_page' %}active fw-semibold{% endif %}" href="{{ url_for('manage_page') }}">
+                            ⚙️ จัดการร้าน
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'shift_page' %}active fw-semibold{% endif %}" href="{{ url_for('shift_page') }}">
+                            🔄 รอบขาย
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0 mt-2 mt-xl-0">
+                {% if current_user %}
+                    <span class="badge {% if current_user.role == 'admin' %}bg-dark{% else %}bg-light text-success{% endif %} rounded-pill px-3 py-2 text-nowrap text-truncate" style="max-width: 180px;">
+                        {% if current_user.role == 'admin' %}🛡️ Admin{% else %}👤 {{ current_user.name }}{% endif %}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-light rounded-pill px-3 text-nowrap">
+                        ออกจากระบบ
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('customer_login') }}" class="btn btn-sm btn-light text-success fw-semibold rounded-pill px-3 text-nowrap">
+                        เข้าสู่ระบบ
+                    </a>
+                    <a href="{{ url_for('register') }}" class="btn btn-sm btn-outline-light rounded-pill px-3 text-nowrap">
+                        สมัครสมาชิก
+                    </a>
+                    <a href="{{ url_for('admin_login') }}" class="btn btn-sm btn-dark rounded-pill px-3 text-nowrap" title="โหมดเจ้าของร้าน (Admin)">
+                        🛡️ Admin
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4 flex-grow-1">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm rounded-3 mb-4 no-print" role="alert">
+                    <strong>
+                        {% if category == 'warning' %}⚠️ แจ้งเตือน:{% elif category == 'danger' %}❌ ข้อผิดพลาด:{% else %}✅ สำเร็จ:{% endif %}
+                    </strong>
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="bg-white border-top py-3 mt-auto no-print">
+    <div class="container text-center text-muted small">
+        ตลาดผักสดส่งตรงจากสวนเกษตรกร • เชื่อมต่อฐานข้อมูลร้านค้าเกษตรกร
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

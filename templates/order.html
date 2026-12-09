@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block title %}สั่งซื้อด่วน - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{{ url_for('index') }}" class="text-decoration-none text-success fw-semibold">
+        ← กลับไปหน้ารายการสินค้าทั้งหมด
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-success text-white p-4 border-0">
+                <h4 class="fw-bold mb-1">⚡ หน้าสั่งซื้อสินค้า (สั่งด่วน)</h4>
+                <p class="mb-0 small opacity-90">เลือกสวนเกษตรกร ระบุจำนวน และกรอกข้อมูลผู้สั่งเพื่อรับใบเสร็จทันที</p>
+            </div>
+
+            <div class="card-body p-4 p-md-5 bg-white">
+                <form action="{{ url_for('order') }}" method="POST" id="orderForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <!-- 1. เลือกสวนเกษตรกร / ชนิดผัก -->
+                    <div class="mb-4">
+                        <label for="farm_id" class="form-label fw-semibold">1. เลือกสวนเกษตรกร / ชนิดผัก</label>
+                        <select class="form-select form-select-lg rounded-3" id="farm_id" name="farm_id" required>
+                            <option value="" disabled {% if not selected_farm %}selected{% endif %}>-- กรุณาเลือกสวนเกษตรกร --</option>
+                            {% for farm in farms %}
+                                <option
+                                    value="{{ farm.id }}"
+                                    data-veg="{{ farm.veg_name }}"
+                                    data-farm="{{ farm.farm_name }}"
+                                    data-price="{{ farm.price }}"
+                                    data-stock="{{ farm.stock }}"
+                                    {% if selected_farm and selected_farm.id == farm.id %}selected{% endif %}
+                                    {% if farm.stock == 0 %}disabled{% endif %}
+                                >
+                                    {{ farm.veg_name }} — {{ farm.farm_name }} ({{ farm.price }} บ./กก. | คงเหลือ {{ farm.stock }} กก.)
+                                    {% if farm.stock == 0 %}[สินค้าหมด]{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- การ์ดแสดงรายละเอียดของสวนที่เลือก -->
+                    <div id="farmInfoCard" class="bg-light rounded-4 p-3 p-md-4 mb-4 border d-none">
+                        <div class="row align-items-center g-3">
+                            <div class="col-sm-7">
+                                <div class="small text-muted">สินค้าที่เลือก</div>
+                                <h5 class="fw-bold mb-1" id="infoVegName">-</h5>
+                                <div class="text-muted small" id="infoFarmName">-</div>
+                            </div>
+                            <div class="col-sm-5 text-sm-end">
+                                <div class="text-success fw-bold fs-5" id="infoPrice">-</div>
+                                <div class="small text-secondary">สต๊อกคงเหลือ: <strong id="infoStock">0</strong> กก.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. ระบุจำนวนกิโลกรัม พร้อมปุ่ม +/- -->
+                    <div class="mb-4">
+                        <label for="quantity" class="form-label fw-semibold">2. จำนวนที่ต้องการสั่งซื้อ (กิโลกรัม)</label>
+                        <div class="input-group input-group-lg">
+                            <button type="button" class="btn btn-outline-secondary px-4" id="btnMinus" aria-label="ลดจำนวน">−</button>
+                            <input
+                                type="number"
+                                class="form-control text-center fw-bold"
+                                id="quantity"
+                                name="quantity"
+                                min="1"
+                                value="1"
+                                required
+                            >
+                            <button type="button" class="btn btn-outline-secondary px-4" id="btnPlus" aria-label="เพิ่มจำนวน">+</button>
+                        </div>
+                        <div class="form-text text-danger d-none mt-2" id="stockWarning">
+                            ⚠️ จำนวนที่ระบุมากกว่าสต๊อกคงเหลือ
+                        </div>
+                    </div>
+
+                    <!-- 3. ข้อมูลผู้สั่งซื้อ -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label for="customer_name" class="form-label fw-semibold">3. ชื่อผู้สั่งซื้อ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-lg" id="customer_name" name="customer_name"
+                                   value="{{ current_user.name if current_user and current_user.role == 'customer' else '' }}"
+                                   placeholder="เช่น คุณสมชาย ใจดี" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="customer_phone" class="form-label fw-semibold">เบอร์โทรศัพท์ <span class="text-danger">*</span></label>
+                            <input type="tel" class="form-control form-control-lg" id="customer_phone" name="customer_phone"
+                                   value="{{ current_user.phone if current_user and current_user.role == 'customer' and current_user.phone else '' }}"
+                                   placeholder="เช่น 081-234-5678" required>
+                        </div>
+                    </div>
+
+                    <!-- 4. สรุปยอดเงินสุทธิ -->
+                    <div class="bg-success-subtle border border-success-subtle rounded-4 p-4 mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">ราคาต่อกิโลกรัม</span>
+                            <span class="fw-semibold" id="summaryUnitPrice">0 บาท</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">จำนวนที่สั่ง</span>
+                            <span class="fw-semibold" id="summaryQty">0 กก.</span>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold fs-5">ยอดรวมที่ต้องชำระ</span>
+                            <span class="fw-bold fs-3 text-success" id="summaryTotal">0 บาท</span>
+                        </div>
+                    </div>
+
+                    <!-- ปุ่มยืนยัน / ยกเลิก -->
+                    <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+                        <a href="{{ url_for('index') }}" class="btn btn-light btn-lg px-4 btn-rounded border">
+                            ยกเลิก
+                        </a>
+                        <button type="submit" class="btn btn-success btn-lg px-5 fw-bold btn-rounded" id="submitBtn">
+                            ✅ ยืนยันและออกใบเสร็จ
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const farmSelect = document.getElementById('farm_id');
+    const qtyInput = document.getElementById('quantity');
+    const btnMinus = document.getElementById('btnMinus');
+    const btnPlus = document.getElementById('btnPlus');
+    const farmInfoCard = document.getElementById('farmInfoCard');
+    const stockWarning = document.getElementById('stockWarning');
+
+    function updateSummary() {
+        const selected = farmSelect.options[farmSelect.selectedIndex];
+        if (!selected || !selected.value) {
+            farmInfoCard.classList.add('d-none');
+            document.getElementById('summaryUnitPrice').textContent = '0 บาท';
+            document.getElementById('summaryQty').textContent = '0 กก.';
+            document.getElementById('summaryTotal').textContent = '0 บาท';
+            return;
+        }
+
+        const veg = selected.dataset.veg;
+        const farm = selected.dataset.farm;
+        const price = parseInt(selected.dataset.price || '0', 10);
+        const stock = parseInt(selected.dataset.stock || '0', 10);
+
+        farmInfoCard.classList.remove('d-none');
+        document.getElementById('infoVegName').textContent = '🥗 ' + veg;
+        document.getElementById('infoFarmName').textContent = '📍 ' + farm;
+        document.getElementById('infoPrice').textContent = price.toLocaleString() + ' บาท/กก.';
+        document.getElementById('infoStock').textContent = stock.toLocaleString();
+
+        let qty = parseInt(qtyInput.value || '0', 10);
+        if (isNaN(qty) || qty < 0) qty = 0;
+
+        const total = price * qty;
+        document.getElementById('summaryUnitPrice').textContent = price.toLocaleString() + ' บาท';
+        document.getElementById('summaryQty').textContent = qty.toLocaleString() + ' กก.';
+        document.getElementById('summaryTotal').textContent = total.toLocaleString() + ' บาท';
+
+        if (qty > stock) {
+            stockWarning.classList.remove('d-none');
+        } else {
+            stockWarning.classList.add('d-none');
+        }
+    }
+
+    btnMinus.addEventListener('click', () => {
+        const current = parseInt(qtyInput.value || '1', 10);
+        if (current > 1) {
+            qtyInput.value = current - 1;
+            updateSummary();
+        }
+    });
+
+    btnPlus.addEventListener('click', () => {
+        const current = parseInt(qtyInput.value || '0', 10);
+        qtyInput.value = current + 1;
+        updateSummary();
+    });
+
+    farmSelect.addEventListener('change', updateSummary);
+    qtyInput.addEventListener('input', updateSummary);
+
+    updateSummary();
+</script>
+{% endblock %}

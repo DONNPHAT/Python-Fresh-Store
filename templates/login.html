@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}ยืนยันตัวตนเจ้าของร้าน (Admin) - ตลาดผักสดเกษตรกร{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-dark text-white p-4 border-0">
+                <h4 class="fw-bold mb-1">🛡️ ยืนยันตัวตนโหมดเจ้าของร้าน</h4>
+                <p class="mb-0 small opacity-75">กรอกรหัสผ่านผู้ดูแลระบบเพื่อเข้าใช้งาน Dashboard, จัดการร้าน, ประวัติการขาย และเปิด-ปิดรอบ</p>
+            </div>
+            <div class="card-body p-4 p-md-5 bg-white">
+                <form action="{{ url_for('admin_login') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_url or url_for('dashboard') }}">
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label fw-semibold">ชื่อผู้ใช้ผู้ดูแล (Admin)</label>
+                        <input type="text" class="form-control form-control-lg bg-light" id="username" name="username"
+                               value="{{ username or 'admin' }}" required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label fw-semibold">รหัสผ่าน</label>
+                        <input type="password" class="form-control form-control-lg" id="password" name="password"
+                               placeholder="กรอกรหัสผ่าน Admin" required autofocus>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark btn-lg w-100 py-2 fw-bold btn-rounded mb-3">
+                        🔓 ยืนยันตัวตนเข้าโหมด Admin
+                    </button>
+
+                    <div class="text-center small text-muted pt-2 border-top">
+                        เป็นลูกค้าใช่ไหม?
+                        <a href="{{ url_for('customer_login') }}" class="text-success fw-semibold text-decoration-none">เข้าสู่ระบบลูกค้า</a>
+                        •
+                        <a href="{{ url_for('index') }}" class="text-secondary text-decoration-none">กลับหน้าร้าน</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
