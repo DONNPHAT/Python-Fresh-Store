@@ -93,6 +93,7 @@ CREATE TABLE `orders` (
   `id` int(11) NOT NULL COMMENT 'รหัสคำสั่งซื้อ',
   `receipt_code` varchar(30) DEFAULT NULL COMMENT 'รหัสใบเสร็จ (รวมรายการสั่งซื้อในครั้งเดียว)',
   `shift_id` int(11) DEFAULT NULL COMMENT 'รหัสรอบการขาย (กะรายวัน)',
+  `user_id` int(11) DEFAULT NULL COMMENT 'รหัสสมาชิกผู้สั่งซื้อ',
   `farm_id` int(11) NOT NULL COMMENT 'อ้างอิงรหัสสวนที่ถูกซื้อ',
   `quantity` int(11) NOT NULL COMMENT 'จำนวนกิโลกรัมที่สั่งซื้อ',
   `total_price` int(11) NOT NULL COMMENT 'ยอดเงินของรายการนี้(ราคา × จำนวน)',

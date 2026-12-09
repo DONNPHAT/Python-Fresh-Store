@@ -13,9 +13,15 @@
                 <button onclick="window.print()" class="btn btn-outline-secondary btn-rounded fw-semibold">
                     🖨️ พิมพ์ใบเสร็จ
                 </button>
-                <a href="{{ url_for('orders_history') }}" class="btn btn-outline-success btn-rounded fw-semibold">
-                    🧾 ดูประวัติการขาย
-                </a>
+                {% if current_user and current_user.role == 'admin' %}
+                    <a href="{{ url_for('orders_history') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+                        🧾 ดูประวัติการขาย
+                    </a>
+                {% elif current_user and current_user.role == 'customer' %}
+                    <a href="{{ url_for('my_orders') }}" class="btn btn-outline-success btn-rounded fw-semibold">
+                        🧾 ประวัติการสั่งซื้อของฉัน
+                    </a>
+                {% endif %}
             </div>
         </div>
 

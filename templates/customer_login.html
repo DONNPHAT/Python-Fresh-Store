@@ -13,6 +13,7 @@
             <div class="card-body p-4 p-md-5 bg-white">
                 <form action="{{ url_for('customer_login') }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_url or '' }}">
                     <div class="mb-3">
                         <label for="phone" class="form-label fw-semibold">เบอร์โทรศัพท์</label>
                         <input type="tel" class="form-control form-control-lg" id="phone" name="phone"

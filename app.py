@@ -80,6 +80,8 @@ def ensure_orders_schema(conn):
             alters.append("ADD COLUMN receipt_code VARCHAR(30) DEFAULT NULL AFTER id")
         if 'shift_id' not in existing:
             alters.append("ADD COLUMN shift_id INT(11) DEFAULT NULL AFTER receipt_code")
+        if 'user_id' not in existing:
+            alters.append("ADD COLUMN user_id INT(11) DEFAULT NULL AFTER shift_id")
         if 'customer_name' not in existing:
             alters.append("ADD COLUMN customer_name VARCHAR(100) DEFAULT NULL AFTER total_price")
         if 'customer_phone' not in existing:
@@ -139,6 +141,17 @@ def admin_required(f):
         if session.get('user_role') != 'admin':
             flash('กรุณายืนยันตัวตนในโหมดเจ้าของร้าน (Admin) ก่อนเข้าใช้งานส่วนนี้', 'warning')
             return redirect(url_for('admin_login', next=request.path))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def customer_required(f):
+    """บังคับให้เฉพาะลูกค้าที่เข้าสู่ระบบแล้วเท่านั้นที่เข้าถึงได้"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if session.get('user_role') != 'customer' or not session.get('user_id'):
+            flash('กรุณาเข้าสู่ระบบลูกค้าก่อนดูประวัติการสั่งซื้อ', 'warning')
+            return redirect(url_for('customer_login', next=request.path))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -239,13 +252,17 @@ def register():
 
 @app.route('/customer/login', methods=['GET', 'POST'])
 def customer_login():
+    next_url = request.args.get('next') or request.form.get('next') or url_for('index')
+    if not next_url.startswith('/') or next_url.startswith('//'):
+        next_url = url_for('index')
+
     if request.method == 'POST':
         phone = (request.form.get('phone') or '').strip()
         password = request.form.get('password') or ''
 
         if not phone or not password:
             flash('กรุณากรอกเบอร์โทรศัพท์และรหัสผ่าน', 'warning')
-            return render_template('customer_login.html', phone=phone)
+            return render_template('customer_login.html', phone=phone, next_url=next_url)
 
         conn = get_db_connection()
         try:
@@ -260,7 +277,7 @@ def customer_login():
 
         if not user or not check_password_hash(user['password_hash'], password):
             flash('เบอร์โทรศัพท์หรือรหัสผ่านไม่ถูกต้อง', 'danger')
-            return render_template('customer_login.html', phone=phone)
+            return render_template('customer_login.html', phone=phone, next_url=next_url)
 
         session['user_id'] = user['id']
         session['user_name'] = user['name']
@@ -268,9 +285,9 @@ def customer_login():
         session['user_address'] = user['address']
         session['user_role'] = 'customer'
         flash(f"เข้าสู่ระบบสำเร็จ! ยินดีต้อนรับคุณ {user['name']}", 'success')
-        return redirect(url_for('index'))
+        return redirect(next_url)
 
-    return render_template('customer_login.html')
+    return render_template('customer_login.html', next_url=next_url)
 
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -392,13 +409,14 @@ def order():
 
             current_shift = get_open_shift(cursor)
             shift_id = current_shift['id'] if current_shift else None
+            user_id = session.get('user_id') if session.get('user_role') == 'customer' else None
 
             cursor.execute(
                 """
-                INSERT INTO orders (receipt_code, shift_id, farm_id, quantity, total_price, customer_name, customer_phone, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
+                INSERT INTO orders (receipt_code, shift_id, user_id, farm_id, quantity, total_price, customer_name, customer_phone, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
                 """,
-                (receipt_code, shift_id, farm_id, quantity, total_price, customer_name, customer_phone)
+                (receipt_code, shift_id, user_id, farm_id, quantity, total_price, customer_name, customer_phone)
             )
             conn.commit()
 
@@ -583,6 +601,7 @@ def cart_checkout():
 
             current_shift = get_open_shift(cursor)
             shift_id = current_shift['id'] if current_shift else None
+            user_id = session.get('user_id') if session.get('user_role') == 'customer' else None
 
             grand_total = 0
             for fid_str, qty in cart.items():
@@ -596,10 +615,10 @@ def cart_checkout():
                 )
                 cursor.execute(
                     """
-                    INSERT INTO orders (receipt_code, shift_id, farm_id, quantity, total_price, customer_name, customer_phone, created_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
+                    INSERT INTO orders (receipt_code, shift_id, user_id, farm_id, quantity, total_price, customer_name, customer_phone, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
                     """,
-                    (receipt_code, shift_id, farm['id'], qty, total_price, customer_name, customer_phone)
+                    (receipt_code, shift_id, user_id, farm['id'], qty, total_price, customer_name, customer_phone)
                 )
 
             conn.commit()
@@ -657,6 +676,76 @@ def receipt_page(receipt_code):
 
 
 # ==================== ประวัติการสั่งซื้อ & ส่งออก CSV ====================
+
+@app.route('/my-orders')
+@customer_required
+def my_orders():
+    user_id = session.get('user_id')
+    user_phone = (session.get('user_phone') or '').strip()
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if user_phone:
+                cursor.execute("""
+                    SELECT o.id, o.receipt_code, o.quantity, o.total_price,
+                           o.customer_name, o.customer_phone, o.created_at,
+                           f.veg_name, f.farm_name, f.price
+                    FROM orders o
+                    JOIN farms f ON o.farm_id = f.id
+                    WHERE o.user_id = %s OR (o.user_id IS NULL AND o.customer_phone = %s)
+                    ORDER BY o.created_at DESC, o.id DESC
+                """, (user_id, user_phone))
+            else:
+                cursor.execute("""
+                    SELECT o.id, o.receipt_code, o.quantity, o.total_price,
+                           o.customer_name, o.customer_phone, o.created_at,
+                           f.veg_name, f.farm_name, f.price
+                    FROM orders o
+                    JOIN farms f ON o.farm_id = f.id
+                    WHERE o.user_id = %s
+                    ORDER BY o.created_at DESC, o.id DESC
+                """, (user_id,))
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    grouped_orders = []
+    groups_map = {}
+    total_spent = 0
+    total_kg = 0
+
+    for row in rows:
+        key = row['receipt_code'] or f"ORDER-{row['id']}"
+        if key not in groups_map:
+            group = {
+                'receipt_code': row['receipt_code'],
+                'display_code': row['receipt_code'] or f"#{row['id']}",
+                'created_at': row['created_at'],
+                'customer_name': row['customer_name'] or session.get('user_name') or '-',
+                'customer_phone': row['customer_phone'] or user_phone or '-',
+                'items': [],
+                'grand_total': 0,
+                'total_kg': 0,
+            }
+            groups_map[key] = group
+            grouped_orders.append(group)
+
+        group = groups_map[key]
+        group['items'].append(row)
+        group['grand_total'] += row['total_price']
+        group['total_kg'] += row['quantity']
+        total_spent += row['total_price']
+        total_kg += row['quantity']
+
+    return render_template(
+        'my_orders.html',
+        orders=grouped_orders,
+        total_orders=len(grouped_orders),
+        total_spent=total_spent,
+        total_kg=total_kg
+    )
+
 
 @app.route('/orders')
 @admin_required

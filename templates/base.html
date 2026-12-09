@@ -108,6 +108,13 @@
                         {% endif %}
                     </a>
                 </li>
+                {% if current_user and current_user.role == 'customer' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'my_orders' %}active fw-semibold{% endif %}" href="{{ url_for('my_orders') }}">
+                            🧾 ประวัติสั่งซื้อ
+                        </a>
+                    </li>
+                {% endif %}
                 {% if current_user and current_user.role == 'admin' %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'dashboard' %}active fw-semibold{% endif %}" href="{{ url_for('dashboard') }}">
